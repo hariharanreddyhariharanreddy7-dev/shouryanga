@@ -1,0 +1,6 @@
+Y25GenAIenv/
+.venv/
+__pycache__/
+.env
+data/embeddings.npy
+data/chunks.json

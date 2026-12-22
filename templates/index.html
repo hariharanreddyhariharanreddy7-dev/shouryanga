@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>KLH Academic Rules Assistant</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, sans-serif; background: #f3f5f9; color: #182235; }
+    .wrap { max-width: 850px; margin: 45px auto; padding: 20px; }
+    .panel { background: white; border-radius: 16px; padding: 28px; box-shadow: 0 8px 28px #18223514; }
+    h1 { margin: 0 0 8px; color: #173b70; }
+    .sub { color: #64748b; margin-bottom: 24px; }
+    textarea { width: 100%; min-height: 105px; padding: 14px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; resize: vertical; }
+    button { margin-top: 12px; background: #1d4ed8; color: white; border: 0; padding: 12px 22px; border-radius: 9px; cursor: pointer; font-weight: bold; }
+    button:disabled { opacity: .6; cursor: wait; }
+    #result { margin-top: 24px; padding: 18px; background: #f8fafc; border-radius: 10px; white-space: pre-wrap; line-height: 1.6; }
+    #sources { color: #475569; font-size: 14px; margin-top: 12px; }
+    .hint { color: #64748b; font-size: 13px; margin-top: 16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="panel">
+      <h1>KLH Academic Rules Assistant</h1>
+      <div class="sub">Ask questions about the Y25 B.Tech. AI & Data Science regulations.</div>
+      <textarea id="question" placeholder="Example: What is the minimum attendance required?"></textarea>
+      <button id="askBtn" onclick="askQuestion()">Ask question</button>
+      <div id="result" hidden></div>
+      <div id="sources"></div>
+      <div class="hint">Answers are generated from the uploaded KLH regulations PDF. Verify important decisions with the university.</div>
+    </div>
+  </div>
+<script>
+async function askQuestion() {
+  const question = document.getElementById("question").value.trim();
+  const button = document.getElementById("askBtn");
+  const result = document.getElementById("result");
+  const sources = document.getElementById("sources");
+  if (!question) { alert("Please type a question."); return; }
+  button.disabled = true;
+  button.textContent = "Searching...";
+  result.hidden = false;
+  result.textContent = "Retrieving relevant rules and preparing an answer...";
+  sources.textContent = "";
+  try {
+    const res = await fetch("/ask", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({question})
+    });
+    const data = await res.json();
+    result.textContent = data.answer || "No answer returned.";
+    if (data.sources && data.sources.length) {
+      sources.textContent = "Retrieved sources: " + data.sources.map(s =>
+        `${s.section} — PDF page ${s.page}`).join("; ");
+    }
+  } catch (err) {
+    result.textContent = "Unable to connect to the server. Check that FastAPI is running.";
+  } finally {
+    button.disabled = false;
+    button.textContent = "Ask question";
+  }
+}
+</script>
+</body>
+</html>
