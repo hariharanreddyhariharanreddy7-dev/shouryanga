@@ -1,4 +1,3 @@
-
 from fastapi import FastAPI
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
@@ -20,8 +19,7 @@ def home():
 
 @app.post("/ask")
 def ask(request: QuestionRequest):
-    answer = answer_question(request.question)
-    return {"answer": answer}
+    return answer_question(request.question)
 
 @app.get("/health")
 def health():

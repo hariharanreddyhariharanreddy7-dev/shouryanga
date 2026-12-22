@@ -6,17 +6,23 @@
   <title>KLH Academic Rules Assistant</title>
   <style>
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: Arial, sans-serif; background: #f3f5f9; color: #182235; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; background: #f3f5f9; color: #182235; }
     .wrap { max-width: 850px; margin: 45px auto; padding: 20px; }
     .panel { background: white; border-radius: 16px; padding: 28px; box-shadow: 0 8px 28px #18223514; }
-    h1 { margin: 0 0 8px; color: #173b70; }
-    .sub { color: #64748b; margin-bottom: 24px; }
-    textarea { width: 100%; min-height: 105px; padding: 14px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; resize: vertical; }
-    button { margin-top: 12px; background: #1d4ed8; color: white; border: 0; padding: 12px 22px; border-radius: 9px; cursor: pointer; font-weight: bold; }
+    h1 { margin: 0 0 8px; color: #173b70; font-size: 26px; }
+    .sub { color: #64748b; margin-bottom: 24px; font-size: 15px; }
+    textarea { width: 100%; min-height: 110px; padding: 14px; border: 1px solid #cbd5e1; border-radius: 10px; font: inherit; resize: vertical; outline: none; }
+    textarea:focus { border-color: #1d4ed8; box-shadow: 0 0 0 3px #1d4ed822; }
+    .actions { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
+    button { background: #1d4ed8; color: white; border: 0; padding: 12px 24px; border-radius: 9px; cursor: pointer; font-weight: 600; font-size: 14px; transition: background 0.15s; }
+    button:hover:not(:disabled) { background: #1e40af; }
     button:disabled { opacity: .6; cursor: wait; }
-    #result { margin-top: 24px; padding: 18px; background: #f8fafc; border-radius: 10px; white-space: pre-wrap; line-height: 1.6; }
-    #sources { color: #475569; font-size: 14px; margin-top: 12px; }
-    .hint { color: #64748b; font-size: 13px; margin-top: 16px; }
+    .examples { margin-top: 14px; display: flex; flex-wrap: wrap; gap: 8px; font-size: 13px; }
+    .chip { background: #e2e8f0; color: #334155; padding: 5px 12px; border-radius: 16px; cursor: pointer; border: 0; font: inherit; }
+    .chip:hover { background: #cbd5e1; }
+    #result { margin-top: 24px; padding: 18px; background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; white-space: pre-wrap; line-height: 1.6; font-size: 15px; }
+    #sources { color: #475569; font-size: 14px; margin-top: 14px; padding: 10px 14px; background: #f1f5f9; border-radius: 8px; }
+    .hint { color: #64748b; font-size: 13px; margin-top: 20px; }
   </style>
 </head>
 <body>
@@ -25,38 +31,70 @@
       <h1>KLH Academic Rules Assistant</h1>
       <div class="sub">Ask questions about the Y25 B.Tech. AI & Data Science regulations.</div>
       <textarea id="question" placeholder="Example: What is the minimum attendance required?"></textarea>
-      <button id="askBtn" onclick="askQuestion()">Ask question</button>
+      <div class="actions">
+        <button id="askBtn" onclick="askQuestion()">Ask question</button>
+      </div>
+      <div class="examples">
+        <span style="color: #64748b; align-self: center;">Try:</span>
+        <button type="button" class="chip" onclick="setQuestion('What is the minimum attendance required?')">Attendance requirement</button>
+        <button type="button" class="chip" onclick="setQuestion('How does the grading system and SGPA calculation work?')">Grading system</button>
+        <button type="button" class="chip" onclick="setQuestion('What are the rules for semester promotion and detention?')">Semester promotion</button>
+        <button type="button" class="chip" onclick="setQuestion('What is the policy on branch change?')">Branch change</button>
+      </div>
       <div id="result" hidden></div>
-      <div id="sources"></div>
-      <div class="hint">Answers are generated from the uploaded KLH regulations PDF. Verify important decisions with the university.</div>
+      <div id="sources" hidden></div>
+      <div class="hint">Answers are retrieved from the official KLH regulations document (<code>KLH_Document.pdf</code>). Verify important decisions with the university.</div>
     </div>
   </div>
 <script>
+function setQuestion(q) {
+  document.getElementById("question").value = q;
+  askQuestion();
+}
+
 async function askQuestion() {
-  const question = document.getElementById("question").value.trim();
+  const questionInput = document.getElementById("question");
+  const question = questionInput.value.trim();
   const button = document.getElementById("askBtn");
   const result = document.getElementById("result");
   const sources = document.getElementById("sources");
-  if (!question) { alert("Please type a question."); return; }
+
+  if (!question) {
+    alert("Please type a question.");
+    return;
+  }
+
   button.disabled = true;
   button.textContent = "Searching...";
   result.hidden = false;
   result.textContent = "Retrieving relevant rules and preparing an answer...";
+  sources.hidden = true;
   sources.textContent = "";
+
   try {
     const res = await fetch("/ask", {
       method: "POST",
       headers: {"Content-Type": "application/json"},
       body: JSON.stringify({question})
     });
+    if (!res.ok) {
+      throw new Error(`Server returned HTTP ${res.status}`);
+    }
     const data = await res.json();
-    result.textContent = data.answer || "No answer returned.";
-    if (data.sources && data.sources.length) {
-      sources.textContent = "Retrieved sources: " + data.sources.map(s =>
-        `${s.section} — PDF page ${s.page}`).join("; ");
+    const answerText = typeof data.answer === "string" ? data.answer : (data.answer?.answer || "No answer returned.");
+    const sourcesList = data.sources || (typeof data.answer === "object" ? data.answer?.sources : []) || [];
+
+    result.textContent = answerText || "No answer returned.";
+
+    if (sourcesList && sourcesList.length) {
+      sources.hidden = false;
+      sources.textContent = "Retrieved sources: " + sourcesList.map(s => {
+        const sec = s.section ? `${s.section} — ` : "";
+        return `${sec}PDF page ${s.page}`;
+      }).join("; ");
     }
   } catch (err) {
-    result.textContent = "Unable to connect to the server. Check that FastAPI is running.";
+    result.textContent = "Unable to connect to the server or retrieve an answer: " + err.message;
   } finally {
     button.disabled = false;
     button.textContent = "Ask question";
